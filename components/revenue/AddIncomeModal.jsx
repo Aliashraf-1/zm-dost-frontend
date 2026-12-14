@@ -1,19 +1,21 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { X, Plus, Wallet, Building2, DoorOpen, Users, CreditCard, CheckCircle2 } from "lucide-react";
+import { X, Plus, Wallet, Building2, DoorOpen, Users, CreditCard, CheckCircle2, ClipboardPaste } from "lucide-react";
 import ModalPortal from "@/components/common/ModalPortal";
+import BulkPastePanel from "@/components/revenue/BulkPastePanel";
 import { useBuildings } from "@/context/BuildingContext";
 import { useCustomers } from "@/context/CustomerContext";
 import { getCustomersFromBuildings } from "@/lib/customerUtils";
 
 const INCOME_TYPES = ["Rent", "Security", "Other"];
 
-export default function AddIncomeModal({ onClose, onSave }) {
+export default function AddIncomeModal({ onClose, onSave, onBulkSave }) {
   const { buildings, payRent, updateRoom } = useBuildings();
   const { customers } = useCustomers();
   
   const [loading, setLoading] = useState(false);
+  const [entryMode, setEntryMode] = useState("manual");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [form, setForm] = useState({
@@ -308,7 +310,7 @@ export default function AddIncomeModal({ onClose, onSave }) {
   return (
     <ModalPortal>
       <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-        <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-border bg-card shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+        <div className={`w-full ${entryMode === "bulk" ? "max-w-5xl" : "max-w-lg"} max-h-[90vh] overflow-y-auto rounded-2xl border border-border bg-card shadow-2xl animate-in fade-in zoom-in-95 duration-200`}>
           {/* Header */}
           <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-card p-5">
             <div className="flex items-center gap-3">
@@ -325,6 +327,24 @@ export default function AddIncomeModal({ onClose, onSave }) {
             </button>
           </div>
 
+          <div className="grid grid-cols-2 gap-2 border-b border-border bg-card p-3">
+            <button
+              type="button"
+              onClick={() => setEntryMode("manual")}
+              className={`inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition ${entryMode === "manual" ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"}`}
+            >
+              <Plus size={15} /> Manual entry
+            </button>
+            <button
+              type="button"
+              onClick={() => setEntryMode("bulk")}
+              className={`inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition ${entryMode === "bulk" ? "bg-emerald-500/10 text-emerald-300" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"}`}
+            >
+              <ClipboardPaste size={15} /> Bulk paste
+            </button>
+          </div>
+
+          {entryMode === "manual" ? (
           <form onSubmit={handleSubmit} className="space-y-4 p-5">
             {/* Income Type */}
             <div>
@@ -555,6 +575,14 @@ export default function AddIncomeModal({ onClose, onSave }) {
               </button>
             </div>
           </form>
+          ) : (
+            <BulkPastePanel
+              kind="income"
+              buildings={buildings}
+              onClose={onClose}
+              onSaveBulk={onBulkSave}
+            />
+          )}
         </div>
       </div>
     </ModalPortal>

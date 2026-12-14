@@ -1,17 +1,19 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { X, Plus, Zap, Users, User, Building2, DoorOpen, Wallet, TrendingDown } from "lucide-react";
+import { X, Plus, Zap, Users, User, Building2, DoorOpen, Wallet, TrendingDown, ClipboardPaste } from "lucide-react";
 import ModalPortal from "@/components/common/ModalPortal";
+import BulkPastePanel from "@/components/revenue/BulkPastePanel";
 import { useEmployees } from "@/context/EmployeeContext";
 import { useBuildings } from "@/context/BuildingContext";
 
 const EXPENSE_TYPES = ["Electricity Bill", "Internet Bill", "Maintenance", "Salary", "Other"];
 
-export default function QuickExpenseModal({ onClose, onSave }) {
+export default function QuickExpenseModal({ onClose, onSave, onBulkSave }) {
   const { employees } = useEmployees();
   const { buildings } = useBuildings();
   const [loading, setLoading] = useState(false);
+  const [entryMode, setEntryMode] = useState("manual");
   const [error, setError] = useState("");
   const [form, setForm] = useState({
     type: "Other",
@@ -268,7 +270,7 @@ export default function QuickExpenseModal({ onClose, onSave }) {
   return (
     <ModalPortal>
       <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-        <div className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border border-border bg-card shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+        <div className={`w-full ${entryMode === "bulk" ? "max-w-5xl" : "max-w-md"} max-h-[90vh] overflow-y-auto rounded-2xl border border-border bg-card shadow-2xl animate-in fade-in zoom-in-95 duration-200`}>
           {/* Header */}
           <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-card p-5">
             <div className="flex items-center gap-3">
@@ -285,6 +287,24 @@ export default function QuickExpenseModal({ onClose, onSave }) {
             </button>
           </div>
 
+          <div className="grid grid-cols-2 gap-2 border-b border-border bg-card p-3">
+            <button
+              type="button"
+              onClick={() => setEntryMode("manual")}
+              className={`inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition ${entryMode === "manual" ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"}`}
+            >
+              <Plus size={15} /> Manual entry
+            </button>
+            <button
+              type="button"
+              onClick={() => setEntryMode("bulk")}
+              className={`inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition ${entryMode === "bulk" ? "bg-indigo-500/10 text-indigo-300" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"}`}
+            >
+              <ClipboardPaste size={15} /> Bulk paste
+            </button>
+          </div>
+
+          {entryMode === "manual" ? (
           <form onSubmit={handleSubmit} className="space-y-4 p-5">
             {/* Type */}
             <div>
@@ -501,6 +521,15 @@ export default function QuickExpenseModal({ onClose, onSave }) {
               </button>
             </div>
           </form>
+          ) : (
+            <BulkPastePanel
+              kind="expense"
+              buildings={buildings}
+              employees={employees}
+              onClose={onClose}
+              onSaveBulk={onBulkSave}
+            />
+          )}
         </div>
       </div>
     </ModalPortal>

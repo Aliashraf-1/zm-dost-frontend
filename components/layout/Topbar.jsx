@@ -42,7 +42,7 @@ export default function Topbar({
   const [showProfileDropdown, setShowProfileDropdown] = useState(false);
   const notificationRef = useRef(null);
   const profileRef = useRef(null);
-  const { addIncome, addExpense } = useRevenue();
+  const { addIncome, addExpense, confirmBulk } = useRevenue();
 
   const canUseFinance =
     user?.role === "admin" ||
@@ -80,6 +80,10 @@ export default function Topbar({
   const handleAddExpense = async (data) => {
     await addExpense(data);
     setShowExpenseModal(false);
+  };
+
+  const handleBulkSave = async (kind, records) => {
+    await confirmBulk(kind, records);
   };
 
   const notifications = useMemo(() => {
@@ -298,6 +302,7 @@ export default function Topbar({
         <AddIncomeModal
           onClose={() => setShowIncomeModal(false)}
           onSave={handleAddIncome}
+          onBulkSave={(records) => handleBulkSave('income', records)}
         />
       )}
 
@@ -305,6 +310,7 @@ export default function Topbar({
         <QuickExpenseModal
           onClose={() => setShowExpenseModal(false)}
           onSave={handleAddExpense}
+          onBulkSave={(records) => handleBulkSave('expense', records)}
         />
       )}
     </>

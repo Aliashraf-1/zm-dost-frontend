@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useMemo, useState, useEffect, useCallback } from "react";
+import { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { revenueAPI } from "@/lib/api";
 
 const RevenueContext = createContext(null);
@@ -19,17 +19,24 @@ export function RevenueProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // ✅ Load revenue from API
-  useEffect(() => {
-    loadRevenue();
+  // ✅ Load transactions separately
+  const loadTransactions = useCallback(async (params = {}) => {
+    try {
+      const response = await revenueAPI.getTransactions(params);
+      setTransactions(response.data.data || []);
+    } catch (error) {
+      console.error("❌ Failed to load transactions:", error);
+      setTransactions([]);
+    }
   }, []);
 
-  const loadRevenue = async (params = {}) => {
+  // ✅ Load revenue from API
+  const loadRevenue = useCallback(async (params = {}) => {
     try {
       setLoading(true);
       const response = await revenueAPI.get(params);
       setRevenueData(response.data.data || response.data);
-      
+
       // ✅ Load transactions after revenue
       await loadTransactions(params);
       setError(null);
@@ -39,18 +46,17 @@ export function RevenueProvider({ children }) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [loadTransactions]);
 
-  // ✅ Load transactions separately
-  const loadTransactions = async (params = {}) => {
-    try {
-      const response = await revenueAPI.getTransactions(params);
-      setTransactions(response.data.data || []);
-    } catch (error) {
-      console.error("❌ Failed to load transactions:", error);
-      setTransactions([]);
-    }
-  };
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void loadRevenue();
+    });
+    return () => {
+      active = false;
+    };
+  }, [loadRevenue]);
 
   // ✅ Toggle securities
   const toggleSecurities = async () => {
@@ -93,6 +99,18 @@ export function RevenueProvider({ children }) {
     } catch (error) {
       console.error("❌ Failed to add expense:", error);
       console.error("Error details:", error.response?.data || error.message);
+      throw error;
+    }
+  };
+
+  // ✅ Confirm a server-parsed bulk paste and refresh the shared ledger state.
+  const confirmBulk = async (kind, records) => {
+    try {
+      const response = await revenueAPI.confirmBulk({ kind, records });
+      await loadRevenue();
+      return response.data.data;
+    } catch (error) {
+      console.error("❌ Failed to confirm bulk revenue:", error);
       throw error;
     }
   };
@@ -181,27 +199,25 @@ export function RevenueProvider({ children }) {
     await loadRevenue();
   };
 
-  const value = useMemo(
-    () => ({
-      revenueData,
-      setRevenueData,
-      transactions,
-      loading,
-      error,
-      loadRevenue,
-      loadTransactions,
-      toggleSecurities,
-      addIncome,
-      addExpense,
-      addSecurity,
-      settleSecurity, // ✅ Added settleSecurity to context
-      deleteTransaction,
-      getTransactions,
-      getRevenueStats,
-      resetRevenue,
-    }),
-    [revenueData, transactions, loading, error, getTransactions, getRevenueStats] // ✅ Added missing dependencies
-  );
+  const value = {
+    revenueData,
+    setRevenueData,
+    transactions,
+    loading,
+    error,
+    loadRevenue,
+    loadTransactions,
+    toggleSecurities,
+    addIncome,
+    addExpense,
+    confirmBulk,
+    addSecurity,
+    settleSecurity,
+    deleteTransaction,
+    getTransactions,
+    getRevenueStats,
+    resetRevenue,
+  };
 
   return <RevenueContext.Provider value={value}>{children}</RevenueContext.Provider>;
 }

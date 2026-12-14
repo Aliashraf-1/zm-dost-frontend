@@ -4,7 +4,6 @@ import {
   createContext,
   useContext,
   useEffect,
-  useMemo,
   useState,
   useCallback,
 } from "react";
@@ -18,13 +17,8 @@ export function BuildingProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // Load buildings from API on mount
-  useEffect(() => {
-    loadBuildings();
-  }, []);
-
   // Load buildings
-  const loadBuildings = async () => {
+  const loadBuildings = useCallback(async () => {
     try {
       setLoading(true);
       const response = await buildingAPI.getAll();
@@ -36,7 +30,18 @@ export function BuildingProvider({ children }) {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  // Load buildings from API on mount; defer the fetch so the effect itself stays side-effect-only.
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void loadBuildings();
+    });
+    return () => {
+      active = false;
+    };
+  }, [loadBuildings]);
 
   // Create building
   const createBuilding = async (buildingData) => {
@@ -56,9 +61,12 @@ export function BuildingProvider({ children }) {
     try {
       const response = await buildingAPI.update(id, buildingData);
       const updatedBuilding = response.data.data;
-      setBuildings((prev) =>
-        prev.map((b) => (b._id === id ? updatedBuilding : b))
-      );
+      setBuildings((prev) => {
+        const exists = prev.some((building) => String(building._id || building.id) === String(id));
+        return exists
+          ? prev.map((building) => (String(building._id || building.id) === String(id) ? updatedBuilding : building))
+          : [...prev, updatedBuilding];
+      });
       return updatedBuilding;
     } catch (error) {
       console.error("Failed to update building:", error);
@@ -97,11 +105,6 @@ export function BuildingProvider({ children }) {
   // ✅ Helper to get room ID
   const getRoomId = (room) => {
     return room._id || room.id;
-  };
-
-  // ✅ Helper to get building ID
-  const getBuildingId = (building) => {
-    return building._id || building.id;
   };
 
   // Add room to building
@@ -475,27 +478,24 @@ const payRent = async (buildingId, unitId, months, remarks = "") => {
     }
   };
 
-  const value = useMemo(
-    () => ({
-      buildings,
-      setBuildings,
-      loading,
-      error,
-      loadBuildings,
-      createBuilding,
-      updateBuilding,
-      deleteBuilding,
-      getBuildingById,
-      addRoom,
-      updateRoom,
-      deleteRoom,
-      payRent,
-      clearRental,
-      getUnitTransactions,
-      resetBuildings,
-    }),
-    [buildings, loading, error]
-  );
+  const value = {
+    buildings,
+    setBuildings,
+    loading,
+    error,
+    loadBuildings,
+    createBuilding,
+    updateBuilding,
+    deleteBuilding,
+    getBuildingById,
+    addRoom,
+    updateRoom,
+    deleteRoom,
+    payRent,
+    clearRental,
+    getUnitTransactions,
+    resetBuildings,
+  };
 
   return (
     <BuildingContext.Provider value={value}>
